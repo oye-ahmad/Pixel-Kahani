@@ -1,21 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pixel-Kahani</title>
-<meta name="claude:search" content="Pixel-Kahani, an image processing playground where you snap filter blocks into a chain and watch a photo change at every step. Click any pixel to follow its value through the chain and read the arithmetic behind it. Includes mystery pictures to recreate and matching OpenCV Python code. Yellow workbench with colourful jigsaw blocks; similar to a node-based photo editor or Scratch for image filters.">
-<meta name="description" content="Every pixel has a story. Snap image filters together like blocks, click any pixel to see the maths behind its value, crack mystery pictures, and get matching OpenCV Python code.">
+<meta name="claude:search" content="Pixel-Kahani, an interactive course in image processing and computer vision. 58 short lessons in 11 chapters each open a live photo and a chain of filter blocks; click any pixel to see the sum behind it, try experiments and answer a question. Also has a free playground with 49 blocks, mystery pictures to recreate and matching OpenCV Python code. Yellow workbench with colourful jigsaw blocks; similar to Scratch or a visual OpenCV tutorial.">
+<meta name="description" content="Learn image processing one pixel at a time. 58 interactive lessons, a playground with 49 filters, mystery pictures to crack, and matching OpenCV Python code.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Gabarito:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header class="band">
   <div class="top">
-    <h1>Pixel-Kahani</h1>
+    <h1><a href="#lessons">Pixel-Kahani</a></h1>
     <div class="row tools"><button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button><button class="btn" id="clear">Clear</button><button class="btn" id="save" hidden>Save picture</button></div>
-    <div class="seg" role="group" aria-label="Mode"><button id="mode-free">Free play</button><button id="mode-mystery">Mysteries</button></div>
+    <nav class="seg" aria-label="Sections"><a href="#lessons" id="nav-learn">Lessons</a><a href="#play" id="nav-free">Free play</a><a href="#mysteries" id="nav-mystery">Mysteries</a></nav>
   </div>
+  <div id="crumb" hidden><a href="#lessons">All lessons</a><h2 id="l-title"></h2><span id="l-place"></span></div>
   <div class="bar" id="freebar">
     <label>Photo <select id="photo"></select></label>
     <label class="btn file">Open your photo<input type="file" id="own" accept="image/*"></label>
-    <label>Try a recipe <select id="recipe"></select></label>
+    <label id="recipebox">Try a recipe <select id="recipe"></select></label>
   </div>
   <div class="mystery" id="mystery" hidden>
     <figure><canvas id="target" role="img" aria-label="Mystery picture to recreate"></canvas></figure>
@@ -31,8 +32,16 @@
   <span id="msg" role="status"></span>
   <ol id="chain" aria-label="Filter chain"></ol>
 </header>
-<main>
-  <section class="band palette" aria-labelledby="add-h"><h2 id="add-h">Add a block</h2><div id="palette"></div></section>
+<section id="home" hidden>
+  <div class="band hero"><div><h2>Learn image processing one pixel at a time</h2>
+    <p>Short lessons you can touch. Each one opens a live photo, shows the sum behind any pixel you click, and gives you the Python code.</p>
+    <div class="row"><a class="btn go" id="continue" href="#lesson-pixels">Start the first lesson</a><label class="find">Find a topic <input id="search" type="search" placeholder="blur, corners, colour" autocomplete="off"></label></div>
+    <div class="meter"><div id="p-bar"></div></div><p id="p-text"></p></div>
+    <div class="trio" id="trio"></div></div>
+  <div id="chapters"></div>
+</section>
+<main id="work">
+  <section class="band palette" aria-labelledby="add-h"><h2 id="add-h">Add a block</h2><div><div id="cats" role="group" aria-label="Block groups"></div><div id="palette"></div></div></section>
   <section class="band bench">
     <div class="view">
       <div class="seg" role="group" aria-label="Picture shown"><button id="v-after">After this block</button><button id="v-before">Before it</button><button id="v-photo">Original</button></div>
@@ -40,7 +49,7 @@
       <p class="note" id="pos"></p>
     </div>
     <div class="side">
-      <h2 id="b-name"></h2><p id="b-about"></p>
+      <h2 id="b-name"></h2><p id="b-about"></p><button class="link" id="b-learn"></button>
       <div id="controls"></div>
       <div class="row" id="b-tools"><button class="btn" id="left">Move left</button><button class="btn" id="right">Move right</button><button class="btn" id="off">Turn off</button><button class="btn" id="del">Remove</button></div>
       <div class="maths">
@@ -51,9 +60,18 @@
       </div>
     </div>
   </section>
+  <section class="band lesson" id="lesson" aria-labelledby="ls-name">
+    <div class="cols">
+      <div><h2 id="ls-name"></h2><p id="ls-idea"></p><p class="rule" id="ls-how"></p><p id="ls-howtext"></p></div>
+      <div><h3>When to use it</h3><p id="ls-use"></p><h3>Watch out</h3><p id="ls-watch"></p></div>
+      <div><h3>Try it</h3><div id="ls-tries"></div></div>
+    </div>
+  </section>
+  <section class="band quiz" id="quiz" aria-labelledby="qz"><h2 id="qz">Check yourself</h2><p id="q-text"></p><div class="row" id="q-opts"></div><p id="q-why" role="status"></p>
+    <div class="row" id="turn"><a class="btn" id="prev"></a><a class="btn go" id="next"></a></div></section>
   <section class="band code"><div class="row"><h2>The same chain in Python</h2><button class="btn" id="copy">Copy code</button></div>
     <p>This OpenCV code follows your blocks as you change them.</p><pre id="py" tabindex="0"></pre>
     <p class="note">Your photos stay in this browser. Sample photos come from the scikit-image library: Chelsea the cat by Stéfan van der Walt, coins from the Brooklyn Museum, astronaut Eileen Collins by NASA, and a rocket launch by SpaceX.</p></section>
 </main>
-<script src="samples.js"></script><script src="engine.js"></script><script src="app.js"></script>
+<script src="samples.js"></script><script src="engine.js"></script><script src="blocks.js"></script><script src="lessons.js"></script><script src="app.js"></script>
 </body></html>

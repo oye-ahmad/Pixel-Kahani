@@ -2,27 +2,33 @@
 
 **Try it: https://pixel-kahani.vercel.app**
 
-Every pixel has a story. *Kahani* is Urdu for "story".
+Learn image processing one pixel at a time. *Kahani* is Urdu for "story", and every pixel has one.
 
-Pixel-Kahani is an image processing playground that runs in the browser. Snap filters together like blocks, watch a photo change at every step, and click any pixel to see the arithmetic behind its value.
+Pixel-Kahani is a free, interactive course that runs in the browser. Each lesson opens a live photo and a chain of filter blocks. Click any pixel to see the sum behind its value, try the experiments, and take the Python code with you.
 
-## What you can do
+## What is inside
 
-- **Follow a pixel.** Its value appears under every block, along with the sum that produced it.
-- **Crack mysteries.** Work out which blocks made each of six finished pictures.
-- **Take the code with you.** The page writes matching OpenCV Python for your chain.
-- **Use your own photo.** It stays in your browser. Photos over 640 pixels are shrunk to keep things fast.
+- **58 lessons in 11 chapters**, each with the idea, the rule, when to use it, what to watch out for, experiments and a question. Your progress is saved in your browser.
+- **Free play** with 49 blocks to combine as you like. The lesson for the selected block is always on the page.
+- **10 mysteries**: work out which blocks made a finished picture.
+- **OpenCV Python** for whatever chain you build.
+- **Your own photos**, which stay in your browser. Photos over 640 pixels are shrunk to keep things fast.
 
-## Blocks
+## Chapters
 
-| Group | Blocks |
+| Chapter | Topics |
 | --- | --- |
-| Tone | Grayscale, Invert, Brightness, Gamma, Equalise, Posterise |
-| Smooth and sharpen | Box blur, Gaussian blur, Median, Sharpen |
-| Edges | Sobel, Laplacian, Canny |
-| Thresholds | Threshold, Otsu, Adaptive |
-| Shapes | Erode, Dilate, Morph combo (opening, closing, gradient, top-hat), Count shapes |
-| Mix | Add specks, Mix with photo |
+| Start here | Pixels, grayscale, histograms, why order matters |
+| Light and contrast | Brightness, gamma, log, invert, posterise, stretch, equalise, CLAHE |
+| Colour | Colour spaces, channels, saturation, colour masks |
+| Noise and smoothing | Convolution, borders, box, Gaussian, two kinds of noise, median, bilateral, motion blur, sharpening, unsharp mask |
+| Edges | Gradients, Sobel, Prewitt, Scharr, Laplacian, difference of Gaussians, Canny |
+| Segmentation | Threshold, Otsu, adaptive, K-means |
+| Shapes | Erode, dilate, opening and closing, filling holes, counting, distance map, skeleton |
+| Frequency | Fourier map, low-pass, high-pass |
+| Features | Harris corners, Hough lines, local binary patterns, HOG |
+| Geometry | Flip, rotate and zoom, pixelate |
+| Putting it together | Mixing pictures, building a pipeline, from filters to neural networks |
 
 ## Run it locally
 
@@ -30,14 +36,21 @@ There is no build step and nothing to install. Open `index.html` in a browser.
 
 ## Files
 
-- `index.html` and `style.css`: the page
-- `engine.js`: the filters, the pixel explanations and the Python writer
+- `index.html`, `style.css`: the page
+- `engine.js`: the core filters, the pixel explanations and the Python writer
+- `blocks.js`: the further filters, from colour to features
+- `lessons.js`: the chapters and lesson texts. Edit this file to change or add lessons
 - `app.js`: the interface
 - `samples.js`: the sample photos, embedded as data
+- `thumbs/`: one preview picture per lesson, named after its id
 
 ## Accuracy
 
-The filters were compared with OpenCV 5.1 on three photos. Results match exactly, except for one-level rounding differences in Gaussian averages at some window sizes, which later blocks can amplify. "Add specks" and the colours in "Count shapes" are random, so the Python version differs there.
+The filters were compared with OpenCV 5.1 on three photos, by running the Python code the page writes. Most match exactly. The known differences:
+
+- Filters built on averages, such as Gaussian, bilateral and CLAHE, can differ by one level from rounding. Later blocks can amplify that.
+- Skeleton, HOG, Hough lines and K-means can differ slightly, because the Python version peels, draws or starts in its own way.
+- Noise and the colours in Count shapes are random.
 
 ## Sample photos
 

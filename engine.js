@@ -85,6 +85,7 @@ const Engine = (() => {
     close: (im, k) => extreme(extreme(im, k, true), k, false),
     gradient: (im, k) => zip(extreme(im, k, true), extreme(im, k, false), (a, b) => a - b),
     tophat: (im, k) => zip(im, COMBO.open(im, k), (a, b) => a - b),
+    blackhat: (im, k) => zip(COMBO.close(im, k), im, (a, b) => a - b),
   };
   const SX = [-1, 0, 1, -2, 0, 2, -1, 0, 1], SY = [-1, -2, -1, 0, 0, 0, 1, 2, 1], LAP = [0, 1, 0, 1, -4, 1, 0, 1, 0];
   function conv3(im, m, edge = reflect) {
@@ -264,10 +265,10 @@ const Engine = (() => {
       explain: (c, x, y, q, p) => { const o = at(c.img, x, y, q); return { k: p.k, cells: win(c.used, x, y, q, p.k, clampI), pick: o, text: `The darkest value in the window is ${o}, so that is the result.` }; }, py: p => [`img = cv2.erode(img, np.ones((${p.k}, ${p.k}), np.uint8))`] },
     dilate: { name: 'Dilate', cat: 'shape', about: 'Takes the brightest neighbour. White shapes grow and small gaps close.', p: [{ ...K(21), def: 3 }], run: (im, p) => extreme(im, p.k, true),
       explain: (c, x, y, q, p) => { const o = at(c.img, x, y, q); return { k: p.k, cells: win(c.used, x, y, q, p.k, clampI), pick: o, text: `The brightest value in the window is ${o}, so that is the result.` }; }, py: p => [`img = cv2.dilate(img, np.ones((${p.k}, ${p.k}), np.uint8))`] },
-    combo: { name: 'Morph combo', cat: 'shape', about: 'Erode and dilate working together. Opening removes white specks, closing fills black holes, gradient outlines shapes, top-hat keeps small bright details.',
-      p: [S('op', 'Recipe', 'open', { open: 'Opening', close: 'Closing', gradient: 'Gradient', tophat: 'Top-hat' }), K(31)], run: (im, p) => COMBO[p.op](im, p.k),
+    combo: { name: 'Morph combo', cat: 'shape', about: 'Erode and dilate working together. Opening removes white specks, closing fills black holes, gradient outlines shapes, top-hat keeps small bright details and black-hat keeps small dark ones.',
+      p: [S('op', 'Recipe', 'open', { open: 'Opening', close: 'Closing', gradient: 'Gradient', tophat: 'Top-hat', blackhat: 'Black-hat' }), K(31)], run: (im, p) => COMBO[p.op](im, p.k),
       explain: (c, x, y, q, p) => { const v = at(c.used, x, y, q), o = at(c.img, x, y, q), cells = win(c.used, x, y, q, p.k, clampI), lo = Math.min(...cells), hi = Math.max(...cells);
-        return { k: p.k, cells, text: { open: `Eroding gives ${lo} here, then dilating that result brings it to ${o}.`, close: `Dilating gives ${hi} here, then eroding that result brings it to ${o}.`, gradient: `Brightest minus darkest in the window: ${hi} − ${lo} = ${o}.`, tophat: `The pixel minus its opening: ${v} − ${v - o} = ${o}.` }[p.op] }; },
+        return { k: p.k, cells, text: { open: `Eroding gives ${lo} here, then dilating that result brings it to ${o}.`, close: `Dilating gives ${hi} here, then eroding that result brings it to ${o}.`, gradient: `Brightest minus darkest in the window: ${hi} − ${lo} = ${o}.`, tophat: `The pixel minus its opening: ${v} − ${v - o} = ${o}.`, blackhat: `The closing minus the pixel: ${v + o} − ${v} = ${o}.` }[p.op] }; },
       py: p => [`img = cv2.morphologyEx(img, cv2.MORPH_${p.op.toUpperCase()}, np.ones((${p.k}, ${p.k}), np.uint8))`] },
     count: { name: 'Count shapes', cat: 'shape', g: 1, about: 'Gives every separate white shape its own colour and counts them. Works best after a threshold.', p: [G('min', 'Ignore smaller than', 1, 1000, 1, 100, ' px')],
       run: (im, p, src, info) => { const r = count(im, p.min); info.r = r; info.badge = r.kept + (r.kept === 1 ? ' shape' : ' shapes'); return r.img; },
@@ -309,6 +310,7 @@ const Engine = (() => {
     for (let i = 0; i < N; i++) { let ok = 1; for (let q = 0; q < 3; q++) if (Math.abs(a.d[i * a.c + (a.c === 1 ? 0 : q)] - b.d[i * b.c + (b.c === 1 ? 0 : q)]) > 12) { ok = 0; break; } n += ok; }
     return n / N;
   }
-  return { B, step, defaults, python, closeness, at };
+  const lib = { make, rint, u8, reflect, clampI, fmt, gray, lutRun, kernel1, separable, median, extreme, zip, conv3, from, hist, win, at, noiseAt, kernelNote, K, G, S, SX, SY };
+  return { B, step, defaults, python, closeness, at, lib };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
