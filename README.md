@@ -1,5 +1,7 @@
 # Pixel-Kahani
 
+**Try it: https://pixel-kahani.vercel.app**
+
 Every pixel has a story. *Kahani* is Urdu for "story".
 
 Pixel-Kahani is an image processing playground that runs in the browser. Snap filters together like blocks, watch a photo change at every step, and click any pixel to see the arithmetic behind its value.
