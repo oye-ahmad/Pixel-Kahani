@@ -30,6 +30,15 @@ Pixel-Kahani is a free, interactive course that runs in the browser. Each lesson
 | Geometry | Flip, rotate and zoom, pixelate |
 | Putting it together | Mixing pictures, building a pipeline, from filters to neural networks |
 
+## Where to start
+
+- **New to the subject:** follow the chapters in order. "What is a pixel?" assumes nothing.
+- **Here for computer vision:** read Convolution, Sobel, Canny, Otsu and Count shapes, then "Building a pipeline".
+- **Heading for deep learning:** read Convolution and Edges, then "From filters to neural networks".
+- **Only want to experiment:** open [Free play](https://pixel-kahani.vercel.app/#play) and load a recipe.
+
+Every lesson has its own link, such as [pixel-kahani.vercel.app/#lesson-canny](https://pixel-kahani.vercel.app/#lesson-canny), so you can share a single topic.
+
 ## Run it locally
 
 There is no build step and nothing to install. Open `index.html` in a browser.
@@ -43,6 +52,24 @@ There is no build step and nothing to install. Open `index.html` in a browser.
 - `app.js`: the interface
 - `samples.js`: the sample photos, embedded as data
 - `thumbs/`: one preview picture per lesson, named after its id
+
+## Add a lesson
+
+1. In `lessons.js`, add an entry to `LESSONS`:
+
+   ```js
+   mytopic: { name: 'My topic', photo: 'cat', chain: [['gauss', { k: 9 }], ['canny']], sel: 1,
+     idea: 'What it is, in plain words.',
+     how: 'the rule in one line', howText: 'What the rule means.',
+     use: 'When to reach for it.',
+     watch: 'Where it goes wrong.',
+     tries: [['Stronger blur', [['gauss', { k: 21 }], ['canny']]]],
+     quiz: ['Question?', 'Right answer', 'Wrong answer', 'Another wrong answer', 'Why the first one is right.'] },
+   ```
+
+   `photo` is one of `cat`, `astronaut`, `rocket`, `coins` or `page`. `chain` lists block ids with their settings, and `sel` is the block to select first, counting from 0.
+2. Add `mytopic` to a chapter in `CHAPTERS` at the top of the same file.
+3. Save a 360 × 240 preview as `thumbs/mytopic.jpg`.
 
 ## Accuracy
 
