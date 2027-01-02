@@ -9,6 +9,9 @@ Pixel-Kahani is a free, interactive course that runs in the browser. Each lesson
 ## What is inside
 
 - **58 lessons in 11 chapters**, each with the idea, the rule, when to use it, what to watch out for, experiments and a question. Your progress is saved in your browser.
+- **8 guided examples**: real projects such as a pencil sketch, a page scanner and a coin counter. A coach gives one small step at a time, checks your work and says what to change.
+- **Tiny pictures to paint** in 35 lessons. Paint a 7 × 7 grid and watch the result change number by number.
+- **An everyday comparison** in every lesson, so the idea makes sense before the maths.
 - **Free play** with 49 blocks to combine as you like. The lesson for the selected block is always on the page.
 - **10 mysteries**: work out which blocks made a finished picture.
 - **OpenCV Python** for whatever chain you build.
@@ -33,6 +36,7 @@ Pixel-Kahani is a free, interactive course that runs in the browser. Each lesson
 ## Where to start
 
 - **New to the subject:** follow the chapters in order. "What is a pixel?" assumes nothing.
+- **Learn best by doing:** open [Examples](https://pixel-kahani.vercel.app/#examples) and start with the pencil sketch.
 - **Here for computer vision:** read Convolution, Sobel, Canny, Otsu and Count shapes, then "Building a pipeline".
 - **Heading for deep learning:** read Convolution and Edges, then "From filters to neural networks".
 - **Only want to experiment:** open [Free play](https://pixel-kahani.vercel.app/#play) and load a recipe.
@@ -49,9 +53,10 @@ There is no build step and nothing to install. Open `index.html` in a browser.
 - `engine.js`: the core filters, the pixel explanations and the Python writer
 - `blocks.js`: the further filters, from colour to features
 - `lessons.js`: the chapters and lesson texts. Edit this file to change or add lessons
+- `examples.js`: the guided examples, everyday comparisons and tiny pictures
 - `app.js`: the interface
 - `samples.js`: the sample photos, embedded as data
-- `thumbs/`: one preview picture per lesson, named after its id
+- `thumbs/`: one preview picture per lesson, named after its id, and one per example, starting with `ex-`
 
 ## Add a lesson
 
@@ -69,7 +74,8 @@ There is no build step and nothing to install. Open `index.html` in a browser.
 
    `photo` is one of `cat`, `astronaut`, `rocket`, `coins` or `page`. `chain` lists block ids with their settings, and `sel` is the block to select first, counting from 0.
 2. Add `mytopic` to a chapter in `CHAPTERS` at the top of the same file.
-3. Save a 360 × 240 preview as `thumbs/mytopic.jpg`.
+3. In `examples.js`, add `mytopic` to `EVERYDAY` with a one-line comparison. Add it to `TINY` too if a paintable grid would help.
+4. Save a 360 × 240 preview as `thumbs/mytopic.jpg`.
 
 ## Accuracy
 

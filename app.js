@@ -28,7 +28,7 @@ const MYSTERIES = [
   ['cat', [mk('gauss', { k: 5 }), mk('dog', { a: 3, b: 9, g: 6 }), mk('invert')], 'Pencil lines of one particular thickness.'],
 ];
 
-let S = { mode: 'learn', topic: null, done: [], photo: 'cat', tphoto: '', chain: RECIPES[2][2](), sel: 1, px: [150, 120], q: 1, view: 'after', level: 0, solved: [] };
+let S = { mode: 'learn', topic: null, done: [], ex: null, step: 0, exdone: [], photo: 'cat', tphoto: '', chain: RECIPES[2][2](), sel: 1, px: [150, 120], q: 1, view: 'after', level: 0, solved: [] };
 let free = { chain: RECIPES[2][2](), sel: 1 }, src, srcName = '', scaled = false, steps = [], goal = null, base = 0, past = [], future = [], own = null, dirty = 0, raf = 0, loadId = 0;
 const clone = x => JSON.parse(JSON.stringify(x));
 
@@ -42,7 +42,7 @@ function paint(cv, im) {
 const rgb = im => [0, 1, 2].map(q => at(im, ...S.px, q));
 const valText = im => im.c === 1 ? String(at(im, ...S.px, 0)) : rgb(im).join(', ');
 const css = im => `rgb(${rgb(im)})`;
-const photoNow = () => S.mode === 'mystery' ? MYSTERIES[S.level][0] : S.mode === 'learn' ? S.tphoto || LESSONS[S.topic].photo : S.photo;
+const photoNow = () => S.mode === 'mystery' ? MYSTERIES[S.level][0] : S.mode === 'example' ? EXAMPLES[S.ex].photo : S.mode === 'learn' ? S.tphoto || LESSONS[S.topic].photo : S.photo;
 const setPhoto = n => { if (S.mode === 'learn') S.tphoto = n; else S.photo = n; };
 const imgAt = i => i < 0 ? src : steps[i].img;
 const say = t => { $('msg').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('msg').textContent = '', 5000); };
@@ -71,7 +71,7 @@ async function usePhoto(name) {
 async function openFile(f) {
   if (!f) return;
   if (!src || $('work').hidden) return say('Open a lesson or Free play first, then add your photo.');
-  if (S.mode === 'mystery') return say('Mysteries use their own photo. Open Free play or a lesson to use yours.');
+  if (S.mode === 'mystery' || S.mode === 'example') return say('This page uses its own photo. Open Free play or a lesson to use yours.');
   const url = URL.createObjectURL(f);
   try { own = await decode(url); } catch { return say('That file could not be opened. Try a JPG, PNG or WebP picture.'); } finally { URL.revokeObjectURL(url); }
   setPhoto('own'); if (!await usePhoto('own')) return;
@@ -175,13 +175,13 @@ function pixel() {
   $('cross').style.left = (S.px[0] + .5) / src.w * 100 + '%'; $('cross').style.top = (S.px[1] + .5) / src.h * 100 + '%';
   document.querySelectorAll('#chain li').forEach(li => { const im = imgAt(+li.dataset.i); li.querySelector('i').style.background = css(im); li.querySelector('.val span').textContent = valText(im); });
   $('pos').textContent = `Following the pixel at column ${S.px[0]}, row ${S.px[1]}. Click anywhere on the picture to follow another one, or use the arrow keys.`;
-  maths();
+  maths(); coach();
 }
 for (const v of ['after', 'before', 'photo']) $('v-' + v).onclick = () => { S.view = v; view(); store(); };
 const cv = $('main');
-const grab = e => { const r = cv.getBoundingClientRect(), f = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n))); S.px = [f((e.clientX - r.left) / r.width, src.w), f((e.clientY - r.top) / r.height, src.h)]; pixel(); };
+const grab = e => { const r = cv.getBoundingClientRect(), f = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n))); S.px = [f((e.clientX - r.left) / r.width, src.w), f((e.clientY - r.top) / r.height, src.h)]; touched = true; pixel(); };
 cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); grab(e); }; cv.onpointermove = e => { if (e.buttons) grab(e); }; cv.onpointerup = () => store();
-cv.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); const n = e.shiftKey ? 10 : 1; S.px = [Math.max(0, Math.min(src.w - 1, S.px[0] + d[0] * n)), Math.max(0, Math.min(src.h - 1, S.px[1] + d[1] * n))]; pixel(); store(); };
+cv.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); touched = true; const n = e.shiftKey ? 10 : 1; S.px = [Math.max(0, Math.min(src.w - 1, S.px[0] + d[0] * n)), Math.max(0, Math.min(src.h - 1, S.px[1] + d[1] * n))]; pixel(); store(); };
 
 // ---- the maths panel ----
 $('chs').onclick = e => { if (e.target.dataset.q) { S.q = +e.target.dataset.q; maths(); store(); } };
@@ -247,15 +247,16 @@ function mysteryPanel(reveal = false) {
 }
 async function level(n) { S.level = n; S.chain = []; S.sel = -1; S.view = 'after'; past = []; future = []; await enter(); }
 async function enter() {
-  const m = S.mode === 'mystery', learn = S.mode === 'learn', home = learn && !S.topic, l = learn && LESSONS[S.topic];
-  for (const k of ['learn', 'free', 'mystery']) { if (S.mode === k) $('nav-' + k).setAttribute('aria-current', 'page'); else $('nav-' + k).removeAttribute('aria-current'); }
-  $('home').hidden = !home; $('work').hidden = $('chain').hidden = home; document.querySelector('.tools').hidden = home;
-  $('freebar').hidden = m || home; $('recipebox').hidden = learn; $('mystery').hidden = !m; $('crumb').hidden = !l; document.querySelector('.palette').hidden = learn;
-  $('work').insertBefore($('lesson'), l ? document.querySelector('.bench') : $('quiz'));
-  document.title = l ? `${nameOf(S.topic)} | Pixel-Kahani` : 'Pixel-Kahani';
-  if (home) { homePage(); store(); return; }
+  const m = S.mode === 'mystery', learn = S.mode === 'learn', ex = S.mode === 'example', x = ex && EXAMPLES[S.ex], exhome = ex && !x, home = learn && !S.topic, l = learn && LESSONS[S.topic], index = home || exhome;
+  for (const k of ['learn', 'example', 'free', 'mystery']) { if (S.mode === k) $('nav-' + k).setAttribute('aria-current', 'page'); else $('nav-' + k).removeAttribute('aria-current'); }
+  $('home').hidden = !home; $('exhome').hidden = !exhome; $('work').hidden = $('chain').hidden = index; document.querySelector('.tools').hidden = index; $('coach').hidden = !x;
+  $('freebar').hidden = m || ex || home; $('recipebox').hidden = learn; $('mystery').hidden = !m; $('crumb').hidden = !l && !x; document.querySelector('.palette').hidden = learn;
+  $('work').insertBefore($('lesson'), l ? document.querySelector('.bench') : $('tiny'));
+  document.title = l || x ? `${l ? nameOf(S.topic) : x.name} | Pixel-Kahani` : 'Pixel-Kahani';
+  if (index) { if (home) homePage(); else projectPage(); store(); return; }
   if (!await usePhoto(photoNow())) return;
-  if (l) { const c = chapterOf(S.topic); $('l-title').textContent = nameOf(S.topic); $('l-place').textContent = `Lesson ${CHAPTERS[c][2].indexOf(S.topic) + 1} of ${CHAPTERS[c][2].length} in ${CHAPTERS[c][0]}`; }
+  if (x) { $('l-title').textContent = x.name; $('l-place').textContent = x.goal; $('crumb-up').href = '#examples'; $('crumb-up').textContent = 'All examples'; coachKey = ''; }
+  if (l) { $('crumb-up').href = '#lessons'; $('crumb-up').textContent = 'All lessons'; const c = chapterOf(S.topic); $('l-title').textContent = nameOf(S.topic); $('l-place').textContent = `Lesson ${CHAPTERS[c][2].indexOf(S.topic) + 1} of ${CHAPTERS[c][2].length} in ${CHAPTERS[c][0]}`; }
   if (m) { mysteryPanel(); setGoal(); } else { goal = null; photoList(); }
   hist(); rebuild();
 }
@@ -269,8 +270,9 @@ function lesson() {
   const id = current(), key = S.mode + id; if (key === lessonShown || !id) return; lessonShown = key;
   const l = LESSONS[id], n = TOPICS.indexOf(id);
   $('ls-name').textContent = S.mode === 'learn' ? 'The idea' : nameOf(id); $('ls-idea').textContent = l.idea; $('ls-how').textContent = l.how; $('ls-howtext').textContent = l.howText; $('ls-use').textContent = l.use; $('ls-watch').textContent = l.watch;
-  $('ls-tries').innerHTML = ''; [...l.tries, ...(S.mode === 'mystery' ? [] : [[S.mode === 'learn' ? 'Back to the start' : 'Load the lesson chain', l.chain]])].forEach(([t, x]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = () => attempt(id, x, b); $('ls-tries').append(b); });
-  $('ls-tries').parentElement.hidden = S.mode === 'mystery';
+  $('ls-tries').innerHTML = ''; [...l.tries, ...(S.mode === 'mystery' || S.mode === 'example' ? [] : [[S.mode === 'learn' ? 'Back to the start' : 'Load the lesson chain', l.chain]])].forEach(([t, x]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = () => attempt(id, x, b); $('ls-tries').append(b); });
+  $('ls-tries').parentElement.hidden = S.mode === 'mystery' || S.mode === 'example'; $('ls-like').textContent = EVERYDAY[id];
+  tiny(id);
   const learn = S.mode === 'learn'; $('turn').hidden = !learn;
   if (learn) { const p = TOPICS[n - 1], x = TOPICS[n + 1]; $('prev').hidden = !p; if (p) { $('prev').href = '#lesson-' + p; $('prev').textContent = 'Back: ' + nameOf(p); } $('next').href = x ? '#lesson-' + x : '#mysteries'; $('next').textContent = x ? 'Next: ' + nameOf(x) : 'Try the mysteries'; }
   quiz(id);
@@ -305,17 +307,98 @@ function homePage() {
 }
 $('search').oninput = homePage;
 
+// ---- examples with a coach ----
+let coachKey = '', answered = false;
+function openExample(id) { S.ex = id; S.step = 0; S.chain = []; S.sel = -1; S.view = 'after'; S.px = [150, 120]; past = []; future = []; answered = false; }
+function projectPage() {
+  $('projects').innerHTML = Object.entries(EXAMPLES).map(([id, x]) => `<a class="project" href="#example-${id}"><img src="thumbs/ex-${id}.jpg" alt="" width="360" height="240" loading="lazy"><div><h3>${x.name}</h3><p>${x.goal}</p><span>${x.level}, ${x.steps.length} steps${S.exdone.includes(id) ? '. Finished' : ''}</span></div></a>`).join('');
+}
+// Compares the chain with what the step wants. Returns null when it fits, or the next thing to do.
+function advice(want) {
+  const on = S.chain.filter(b => !b.off), n = (list, id) => list.filter(b => (b.id || b[0]) === id).length;
+  for (let i = 0; i < want.length; i++) {
+    const [id, set = {}] = want[i], d = B[id], b = on[i];
+    if (n(on, id) < n(want.slice(0, i + 1), id)) { const extra = on.find(z => n(on, z.id) > n(want, z.id)); return { add: id, text: extra ? `Add ${d.name} from the ${CATS[d.cat]} group, and remove ${B[extra.id].name}.` : `Add ${d.name} from the ${CATS[d.cat]} group${i && on.length >= i ? `, after ${B[want[i - 1][0]].name}` : ''}.` }; }
+    if (b.id !== id) return { text: n(on, b.id) > n(want, b.id) ? `Remove ${B[b.id].name}. Tap it in the chain, then press Remove.` : `Move ${d.name} so that it is block number ${i + 1}.` };
+    for (const k in set) { const q = d.p.find(z => z.key === k), v = b.p[k], w = set[k], first = S.chain[S.sel] === b ? '' : `Tap ${d.name} in the chain. `;
+      if (q.opts ? v !== w : v < w[0] || v > w[1]) return { text: first + (q.opts ? `Set "${q.label}" to "${q.opts[w]}".` : w[0] === w[1] ? `Set "${q.label}" to ${w[0]}. It is ${v} now.` : w[0] <= q.min ? `Move "${q.label}" down to ${w[1]} or less. It is ${v} now.` : w[1] >= q.max ? `Move "${q.label}" up to ${w[0]} or more. It is ${v} now.` : `Move "${q.label}" to between ${w[0]} and ${w[1]}. It is ${v} now.`) }; }
+  }
+  return on.length > want.length ? { text: `Remove ${B[on[want.length].id].name}. This step does not need it.` } : null;
+}
+function coach() {
+  if (S.mode !== 'example' || !S.ex) return;
+  const x = EXAMPLES[S.ex], n = x.steps.length, st = x.steps[S.step], key = S.ex + S.step; let todo = null;
+  if (key !== coachKey) { coachKey = key; drawStep(x, st, n); }
+  document.querySelectorAll('.pulse').forEach(e => e.classList.remove('pulse'));
+  if (!st) return;
+  let ok, text;
+  if (st.want) { todo = advice(st.want); ok = !todo; text = ok ? st.yes || `${steps[steps.length - 1].info.badge}. You taught the computer to count.` : todo.text; }
+  else if (st.pick) { const p = rgb(src); ok = touched && st.pick(p); text = ok ? `${src.c === 1 ? p[0] : p.join(', ')}. ${st.yes}` : touched ? st.no : 'Tap the big picture below to choose a pixel.'; }
+  else { ok = answered; if (ok) text = st.yes; else text = $('co-state').dataset.wrong || 'Choose an answer.'; }
+  $('co-state').textContent = text; $('co-state').className = ok ? 'good' : ''; $('co-next').disabled = !ok;
+  if (todo?.add) { group(B[todo.add].cat); document.querySelector(`#palette [data-id=${todo.add}]`).classList.add('pulse'); }
+}
+let touched = false;
+function drawStep(x, st, n) {
+  touched = false; delete $('co-state').dataset.wrong; $('co-opts').innerHTML = '';
+  $('co-dots').innerHTML = x.steps.map((_, i) => `<i class="${i < S.step ? 'past' : i === S.step ? 'now' : ''}"></i>`).join('') + `<span>${st ? `Step ${S.step + 1} of ${n}` : 'Finished'}</span>`;
+  $('co-back').hidden = !S.step; $('co-show').hidden = !st || !st.want;
+  if (!st) {
+    if (!S.exdone.includes(S.ex)) S.exdone.push(S.ex);
+    const ids = Object.keys(EXAMPLES), next = ids.find(i => !S.exdone.includes(i));
+    $('co-t').textContent = 'You made it'; $('co-say').textContent = x.end; $('co-task').textContent = 'Learn more about the blocks you used:'; $('co-state').textContent = ''; $('co-state').className = '';
+    $('co-opts').innerHTML = x.lessons.map(i => `<a class="btn" href="#lesson-${i}">${nameOf(i)}</a>`).join('');
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Keep playing with this chain'; b.onclick = () => { free = clone({ chain: S.chain, sel: S.sel }); S.photo = x.photo; location.hash = 'play'; }; $('co-opts').append(b);
+    $('co-next').disabled = false; $('co-next').textContent = next ? `Next: ${EXAMPLES[next].name}` : 'All examples'; return;
+  }
+  $('co-next').textContent = S.step === n - 1 ? 'Finish' : 'Next step'; $('co-t').textContent = st.t; $('co-say').textContent = st.say; $('co-task').textContent = st.task;
+  if (st.ask) { const o = st.ask.slice(), r = (S.step + S.ex.length) % 3; for (let i = 0; i < r; i++) o.push(o.shift());
+    o.forEach(t => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = () => { if (t === st.ask[0]) { answered = true; b.classList.add('right'); $('co-opts').querySelectorAll('.btn').forEach(e => e.disabled = e !== b); } else { b.disabled = true; b.classList.add('wrong'); $('co-state').dataset.wrong = 'Not quite. Try another answer.'; } coach(); }; $('co-opts').append(b); }); }
+}
+function goStep(n) { S.step = n; answered = false; coach(); store(); const r = $('coach').getBoundingClientRect(); if (r.top < 0) $('coach').scrollIntoView(); }
+$('co-next').onclick = () => {
+  const x = EXAMPLES[S.ex]; if (S.step < x.steps.length) return goStep(S.step + 1);
+  const next = Object.keys(EXAMPLES).find(i => !S.exdone.includes(i)); location.hash = next ? 'example-' + next : 'examples';
+};
+$('co-back').onclick = () => goStep(S.step - 1);
+$('co-show').onclick = () => { const w = EXAMPLES[S.ex].steps[S.step].want; edit(c => { c.splice(0, c.length, ...w.map(([id, set = {}]) => mk(id, Object.fromEntries(Object.entries(set).map(([k, v]) => [k, Array.isArray(v) ? v[2] : v]))))); S.sel = c.length - 1; S.view = 'after'; }); };
+
+// ---- the tiny picture ----
+const SHADE = [0, 80, 170, 255], tinyIm = { w: 7, h: 7, c: 1, d: new Uint8ClampedArray(49) }; let pen = 3, tinyId = '', tinyAt = 24;
+$('ty-pens').innerHTML = ['Black', 'Dark', 'Light', 'White'].map((t, i) => `<button class="btn" data-v="${i}"><i style="background:rgb(${SHADE[i]},${SHADE[i]},${SHADE[i]})"></i>${t}</button>`).join('');
+$('ty-pattern').innerHTML = Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
+for (const k of ['in', 'out']) $('ty-' + k).innerHTML = Array.from({ length: 49 }, (_, i) => `<button data-i="${i}"></button>`).join('');
+const loadPattern = k => { $('ty-pattern').value = k; PATTERNS[k][1].replace(/ /g, '').split('').forEach((v, i) => tinyIm.d[i] = SHADE[v]); };
+function tiny(id) { const t = TINY[id]; $('tiny').hidden = !t || S.mode === 'mystery' || S.mode === 'example'; tinyId = t ? id : ''; if (t) { tinyAt = id === 'borders' ? 21 : 24; loadPattern(t[2]); drawTiny(); } }
+function drawTiny() {
+  const [id, p, , k] = TINY[tinyId], b = { id, p: { ...defaults(id), ...p } }, im = { ...tinyIm, d: tinyIm.d.slice() }, s = step(b, im, im), r = k >> 1, X = tinyAt % 7, Y = tinyAt / 7 | 0;
+  const set = (el, v, txt, mark, name) => { el.style.background = `rgb(${v})`; el.style.color = v[0] * .3 + v[1] * .59 + v[2] * .11 > 128 ? '#000' : '#fff'; el.textContent = txt; el.className = mark; el.setAttribute('aria-label', name); };
+  for (let i = 0; i < 49; i++) { const x = i % 7, y = i / 7 | 0, a = im.d[i], o = [0, 1, 2].map(q => at(s.img, x, y, q)), where = `row ${y + 1}, column ${x + 1}`;
+    set($('ty-in').children[i], [a, a, a], a, Math.abs(x - X) <= r && Math.abs(y - Y) <= r ? 'near' : '', `Paint ${where}, now ${a}`);
+    set($('ty-out').children[i], o, s.img.c === 1 ? o[0] : '', i === tinyAt ? 'sel' : '', `Result ${where}: ${s.img.c === 1 ? o[0] : 'colour'}`); }
+  $('ty-name').textContent = `${B[id].name} gives`; $('ty-pens').querySelectorAll('button').forEach(e => e.setAttribute('aria-pressed', +e.dataset.v === pen));
+  $('ty-why').textContent = `Row ${Y + 1}, column ${X + 1}: ` + B[id].explain(s, X, Y, 0, b.p).text;
+}
+$('ty-pens').onclick = e => { const b = e.target.closest('button'); if (b) { pen = +b.dataset.v; drawTiny(); } };
+$('ty-pattern').onchange = e => { loadPattern(e.target.value); drawTiny(); };
+const brush = e => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#ty-in button'); if (b) { tinyIm.d[+b.dataset.i] = SHADE[pen]; drawTiny(); } };
+$('ty-in').onpointerdown = e => { e.target.releasePointerCapture?.(e.pointerId); brush(e); }; $('ty-in').onpointermove = e => { if (e.buttons) brush(e); };
+$('ty-in').onclick = e => { const b = e.target.closest('button'); if (b && e.detail === 0) { tinyIm.d[+b.dataset.i] = SHADE[pen]; drawTiny(); } };
+$('ty-out').onclick = e => { const b = e.target.closest('button'); if (b) { tinyAt = +b.dataset.i; drawTiny(); } };
+
 // ---- moving between pages ----
 function leave() { if (S.mode === 'free') free = clone({ chain: S.chain, sel: S.sel }); }
 function route(first) {
-  const h = location.hash.slice(1), id = h.startsWith('lesson-') && h.slice(7), was = S.mode + S.topic;
+  const h = location.hash.slice(1), id = h.startsWith('lesson-') && h.slice(7), was = S.mode + S.topic + S.ex;
   if (id && LESSONS[id]) { if (!first && S.mode === 'learn' && S.topic === id) return; leave(); const keep = first && S.mode === 'learn' && S.topic === id && S.chain.length; S.mode = 'learn'; if (!keep) openTopic(id); }
   else if (h === 'lessons') { leave(); S.mode = 'learn'; S.topic = null; }
   else if (h === 'play') { if (S.mode !== 'free') { S.mode = 'free'; Object.assign(S, free); S.topic = null; S.view = 'after'; past = []; future = []; } }
+  else if (h === 'examples') { leave(); S.mode = 'example'; S.ex = null; S.topic = null; }
+  else if (h.startsWith('example-') && EXAMPLES[h.slice(8)]) { const e = h.slice(8); if (S.mode === 'example' && S.ex === e) { if (!first) return; } else { leave(); S.mode = 'example'; S.topic = null; openExample(e); } }
   else if (h === 'mysteries') { if (S.mode !== 'mystery') { leave(); S.mode = 'mystery'; S.topic = null; level(S.level); scrollTo(0, 0); return; } }
   else if (!first) return;
-  else if (S.mode === 'learn') S.topic = null;
-  if (!first) { scrollTo(0, 0); if (was === S.mode + S.topic) return; }
+  else if (S.mode === 'learn') S.topic = null; else if (S.mode === 'example') S.ex = null;
+  if (!first) { scrollTo(0, 0); if (was === S.mode + S.topic + S.ex) return; }
   enter();
 }
 addEventListener('hashchange', () => route(false));
@@ -334,12 +417,11 @@ $('recipe').onchange = async e => {
   S.view = 'after'; edit(c => { c.splice(0, c.length, ...r[2]()); S.sel = c.length - 1; }); say(`${r[0]} loaded.`);
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('py').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('py')); $('copy').textContent = 'Selected, press Ctrl+C'; } setTimeout(() => $('copy').textContent = 'Copy code', 2500); };
-const savePicture = save => {
-  $('save').hidden = false;
-  $('save').onclick = () => { const c = document.createElement('canvas'); paint(c, imgAt(S.chain.length - 1)); c.toBlob(async b => { try { await save(b); say('Picture saved.'); } catch { say('The picture was not saved.'); } }); };
+$('save').hidden = false;
+$('save').onclick = () => {
+  const c = document.createElement('canvas'); paint(c, imgAt(S.chain.length - 1));
+  c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'pixel-kahani.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say('Picture saved.'); });
 };
-if (window.claude?.use) window.claude.use('downloads').then(d => d && savePicture(b => d.save({ filename: 'pixel-kahani.png', data: b }))).catch(() => {});
-else savePicture(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'pixel-kahani.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 
 // ---- remembering work in this browser ----
 const KEY = 'pixel-trail-1', pack = () => ({ ...S, free, photo: S.photo === 'own' ? 'cat' : S.photo, tphoto: S.tphoto === 'own' ? '' : S.tphoto });
@@ -349,10 +431,9 @@ function restore(d) {
   const ok = c => (Array.isArray(c) ? c : []).filter(b => b && B[b.id]).map(b => ({ id: b.id, p: { ...defaults(b.id), ...b.p }, ...(b.off ? { off: true } : {}) }));
   if (!('topic' in d)) { d.mode = 'learn'; d.topic = null; if (!d.free) d.free = { chain: d.chain, sel: d.sel }; } // saved before lessons existed
   if (d.free) free = { chain: ok(d.free.chain), sel: d.free.sel }; delete d.free;
-  S = { ...S, ...d, chain: ok(d.chain) }; if (!PHOTOS[S.photo]) S.photo = 'cat'; if (S.topic && !LESSONS[S.topic]) S.topic = null; S.done = (Array.isArray(S.done) ? S.done : []).filter(t => LESSONS[t]); if (!MYSTERIES[S.level]) S.level = 0;
+  S = { ...S, ...d, chain: ok(d.chain) }; if (!PHOTOS[S.photo]) S.photo = 'cat'; if (S.topic && !LESSONS[S.topic]) S.topic = null; if (!EXAMPLES[S.ex] || S.ex && !(S.step >= 0 && S.step <= EXAMPLES[S.ex].steps.length)) { S.ex = null; S.step = 0; } S.exdone = (Array.isArray(S.exdone) ? S.exdone : []).filter(t => EXAMPLES[t]); S.done = (Array.isArray(S.done) ? S.done : []).filter(t => LESSONS[t]); if (!MYSTERIES[S.level]) S.level = 0;
 }
-window.claude?.hot?.snapshot?.(pack);
-function start(d) { let old = d; if (!old?.chain) try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} try { restore(old); } catch {} route(true); }
 let rz; const onSize = new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => src && steps.length && maths(), 100); }); onSize.observe(document.querySelector('.side'));
-if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+try { restore(JSON.parse(localStorage.getItem(KEY))); } catch {}
+route(true);
 }
